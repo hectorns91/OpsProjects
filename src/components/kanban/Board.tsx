@@ -9,7 +9,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { Avatar, Badge, Tag, cn } from '@vsbs/portal-ui';
+import { Avatar, Tag, cn } from '@vsbs/nocturne-ui';
 import { useMemo, useState } from 'react';
 import {
   PHASE_LABEL,
@@ -25,13 +25,18 @@ import { userById } from '@/store/useAppStore';
 
 const PRIORITY_RANK: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
 
+// The delivery board shows every phase, ending at Done.
+const BOARD_PHASES: Phase[] = PHASE_ORDER;
+
 function AssigneeAvatars({ ids, users }: { ids: string[]; users: User[] }) {
-  if (ids.length === 0) return <span className="text-xs text-muted-foreground">Unassigned</span>;
+  if (ids.length === 0) return <span className="text-xs text-faint">Unassigned</span>;
   return (
     <div className="flex -space-x-2">
       {ids.map((id) => {
         const u = userById(users, id);
-        return <Avatar key={id} size="sm" initials={u?.initials} alt={u?.name} className="ring-2 ring-surface-2" />;
+        return (
+          <Avatar key={id} size="sm" initials={u?.initials} alt={u?.name} className="ring-2 ring-surface-1" />
+        );
       })}
     </div>
   );
@@ -42,13 +47,18 @@ function CardBody({ app, users }: { app: Application; users: User[] }) {
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] text-muted-foreground">{app.code}</span>
+        <span className="font-mono text-[11px] text-muted">{app.code}</span>
         <Tag tone={priorityTone[app.priority]}>{PRIORITY_LABEL[app.priority]}</Tag>
       </div>
-      <p className="mt-1.5 line-clamp-2 text-sm font-medium">{app.name}</p>
+      <p className="mt-2 line-clamp-2 text-[13.5px] font-medium leading-snug text-foreground">
+        {app.name}
+      </p>
       <div className="mt-3 flex items-center justify-between gap-2">
-        <span className="truncate text-xs text-muted-foreground">{requester?.name}</span>
-        <AssigneeAvatars ids={app.assigneeIds} users={users} />
+        <span className="truncate text-xs text-muted">{requester?.name}</span>
+        <AssigneeAvatars
+          ids={[app.leadEngineerId, ...app.contributorIds].filter((id): id is string => Boolean(id))}
+          users={users}
+        />
       </div>
     </>
   );
@@ -69,7 +79,8 @@ function CardItem({ app, users, onOpen }: { app: Application; users: User[]; onO
       {...listeners}
       onClick={() => onOpen(app.id)}
       className={cn(
-        'cursor-grab touch-none rounded-lg border border-border bg-surface-2 p-3 shadow-sm transition-colors hover:border-accent/50',
+        'group cursor-grab touch-none rounded-lg bg-surface-2 p-3 ring-1 ring-line/10 sheen',
+        'transition-all duration-200 ease-spring hover:-translate-y-0.5 hover:ring-accent/30',
         isDragging && 'opacity-40',
       )}
     >
@@ -91,24 +102,30 @@ function Column({
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: phase });
   return (
-    <div className="flex w-72 shrink-0 flex-col">
-      <div className="mb-2 flex items-center justify-between px-1">
-        <span className="text-sm font-medium">{PHASE_LABEL[phase]}</span>
-        <Badge variant="secondary">{apps.length}</Badge>
+    <div className="flex min-w-0 flex-1 flex-col">
+      <div className="mb-2.5 flex items-center justify-between px-1">
+        <span className="font-sans text-[11px] font-600 uppercase tracking-eyebrow text-muted">
+          {PHASE_LABEL[phase]}
+        </span>
+        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] tabular text-muted ring-1 ring-line/10">
+          {apps.length}
+        </span>
       </div>
       <div
         ref={setNodeRef}
         className={cn(
-          'flex min-h-32 flex-1 flex-col gap-2 rounded-lg border border-dashed border-border/60 p-2 transition-colors',
-          isOver && 'border-accent bg-accent/5',
+          'flex min-h-40 flex-1 flex-col gap-2 rounded-xl bg-surface-1 p-2 ring-1 ring-line/8 transition-colors duration-200',
+          isOver && 'bg-accent/[0.04] ring-accent/40',
         )}
       >
         {apps.map((a) => (
           <CardItem key={a.id} app={a} users={users} onOpen={onOpen} />
         ))}
-        {apps.length === 0 ? (
-          <p className="px-2 py-6 text-center text-xs text-muted-foreground">Empty</p>
-        ) : null}
+        {apps.length === 0 && (
+          <p className="grid flex-1 place-items-center px-2 py-6 text-center text-xs text-faint">
+            Empty
+          </p>
+        )}
       </div>
     </div>
   );
@@ -126,10 +143,19 @@ export function Board({ applications, users, onOpen, onMove }: BoardProps) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   const byPhase = useMemo(() => {
-    const map = Object.fromEntries(PHASE_ORDER.map((p) => [p, [] as Application[]])) as Record<Phase, Application[]>;
-    for (const a of applications) map[a.phase].push(a);
-    for (const p of PHASE_ORDER) {
-      map[p].sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || b.updatedAt.localeCompare(a.updatedAt));
+    const map = Object.fromEntries(BOARD_PHASES.map((p) => [p, [] as Application[]])) as Record<
+      Phase,
+      Application[]
+    >;
+    for (const a of applications) {
+      if (map[a.phase]) map[a.phase].push(a);
+    }
+    for (const p of BOARD_PHASES) {
+      map[p].sort(
+        (a, b) =>
+          PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
+          b.updatedAt.localeCompare(a.updatedAt),
+      );
     }
     return map;
   }, [applications]);
@@ -147,14 +173,14 @@ export function Board({ applications, users, onOpen, onMove }: BoardProps) {
 
   return (
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd}>
-      <div className="flex gap-3 overflow-x-auto pb-4">
-        {PHASE_ORDER.map((phase) => (
+      <div className="flex gap-3 pb-4">
+        {BOARD_PHASES.map((phase) => (
           <Column key={phase} phase={phase} apps={byPhase[phase]} users={users} onOpen={onOpen} />
         ))}
       </div>
       <DragOverlay>
         {activeApp ? (
-          <div className="w-72 cursor-grabbing rounded-lg border border-accent bg-surface-2 p-3 shadow-lg">
+          <div className="w-72 cursor-grabbing rounded-lg bg-surface-2 p-3 ring-1 ring-accent/50 shadow-[0_24px_60px_-20px_hsl(0_0%_0%/0.9)]">
             <CardBody app={activeApp} users={users} />
           </div>
         ) : null}

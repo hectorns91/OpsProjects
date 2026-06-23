@@ -1,4 +1,4 @@
-# App Factory
+# Operations Factory
 
 Portal interno para gestionar aplicaciones hechas con *vibe coding*: permite a cualquier
 empleado **pedir** una aplicación, al equipo **triar y priorizar** los pedidos, a los

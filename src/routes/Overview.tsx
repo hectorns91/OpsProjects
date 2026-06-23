@@ -6,31 +6,31 @@ import {
   CardTitle,
   PageShell,
   Stat,
-  Tag,
-} from '@vsbs/portal-ui';
+} from '@vsbs/nocturne-ui';
 import {
+  Bug,
   CheckCircle2,
   ClipboardList,
   Clock,
   Hammer,
   Inbox,
   ListChecks,
+  Sparkles,
+  Wrench,
 } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CategoryBars, CountBars, HorizontalBars, TrendArea } from '@/components/charts';
 import {
-  agedRequests,
   appsByEngineer,
   appsByPhase,
   computeKpis,
   requestsByStatus,
   requestsCreatedByMonth,
-  stalledApps,
   throughputByMonth,
+  ticketStats,
+  ticketsByStatus,
 } from '@/domain/kpis';
-import { PHASE_LABEL } from '@/domain/types';
-import { relativeTime } from '@/lib/format';
 import { useAppStore } from '@/store/useAppStore';
 
 function ChartCard({
@@ -60,6 +60,7 @@ export default function Overview() {
   const requests = useAppStore((s) => s.requests);
   const applications = useAppStore((s) => s.applications);
   const users = useAppStore((s) => s.users);
+  const tickets = useAppStore((s) => s.tickets);
 
   const data = useMemo(() => {
     const kpis = computeKpis(requests, applications);
@@ -70,10 +71,10 @@ export default function Overview() {
       byStatus: requestsByStatus(requests),
       byPhase: appsByPhase(applications),
       byEngineer: appsByEngineer(applications, users),
-      aged: agedRequests(requests),
-      stalled: stalledApps(applications),
+      tickets: ticketStats(tickets),
+      ticketsByStatus: ticketsByStatus(tickets),
     };
-  }, [requests, applications, users]);
+  }, [requests, applications, users, tickets]);
 
   const { kpis } = data;
 
@@ -120,52 +121,32 @@ export default function Overview() {
         </ChartCard>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-medium">Needs attention</CardTitle>
-          <CardDescription>No movement for more than 7 days.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-8 md:grid-cols-2">
-          <div className="space-y-2">
-            <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Aging requests</h3>
-            {data.aged.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nothing pending. 🎉</p>
-            ) : (
-              data.aged.map((r) => (
-                <button
-                  key={r.id}
-                  onClick={() => navigate('/triaje')}
-                  className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
-                >
-                  <span className="truncate text-sm">
-                    <span className="font-mono text-xs text-muted-foreground">{r.code}</span> {r.title}
-                  </span>
-                  <Tag tone="danger">{relativeTime(r.updatedAt)}</Tag>
-                </button>
-              ))
-            )}
-          </div>
-          <div className="space-y-2">
-            <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Stalled applications</h3>
-            {data.stalled.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nothing pending. 🎉</p>
-            ) : (
-              data.stalled.map((a) => (
-                <button
-                  key={a.id}
-                  onClick={() => navigate('/kanban')}
-                  className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
-                >
-                  <span className="truncate text-sm">
-                    <span className="font-mono text-xs text-muted-foreground">{a.code}</span> {a.name}
-                  </span>
-                  <Tag tone="warning">{PHASE_LABEL[a.phase]}</Tag>
-                </button>
-              ))
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-sm font-medium">Maintenance</CardTitle>
+            <CardDescription>Bugs and features on delivered applications.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <button
+              onClick={() => navigate('/kanban?view=maintenance')}
+              className="grid w-full grid-cols-3 gap-4 text-left"
+            >
+              {[
+                { label: 'Open bugs', value: data.tickets.openBugs, icon: <Bug className="size-5" /> },
+                { label: 'Open features', value: data.tickets.openFeatures, icon: <Sparkles className="size-5" /> },
+                { label: 'In progress', value: data.tickets.inProgress, icon: <Wrench className="size-5" /> },
+              ].map((t) => (
+                <Stat key={t.label} label={t.label} value={t.value} icon={t.icon} />
+              ))}
+            </button>
+          </CardContent>
+        </Card>
+        <ChartCard title="Tickets by status" description="Maintenance pipeline">
+          <CategoryBars data={data.ticketsByStatus} />
+        </ChartCard>
+      </div>
+
     </PageShell>
   );
 }

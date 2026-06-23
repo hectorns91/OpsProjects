@@ -4,16 +4,21 @@ import {
   PHASE_LABEL,
   PHASE_ORDER,
   REQUEST_STATUS_LABEL,
+  TICKET_STATUS_LABEL,
+  TICKET_STATUS_ORDER,
   type Application,
   type Phase,
   type Request,
   type RequestStatus,
+  type Ticket,
+  type TicketStatus,
   type User,
 } from './types';
 
-const OPEN_STATUSES: RequestStatus[] = ['new', 'in_triage', 'needs_info'];
+const OPEN_STATUSES: RequestStatus[] = ['in_triage', 'needs_info'];
 const isDelivered = (a: Application): boolean => a.phase === 'done';
-const deliveredAt = (a: Application): string => a.uat.approvedAt ?? a.phaseEnteredAt;
+// Delivery date is simply when the app entered Done (UAT was removed).
+const deliveredAt = (a: Application): string => a.phaseEnteredAt;
 
 export interface Kpis {
   totalRequests: number;
@@ -42,7 +47,7 @@ export function computeKpis(requests: Request[], applications: Application[]): K
   return {
     totalRequests: requests.length,
     openRequests: requests.filter((r) => OPEN_STATUSES.includes(r.status)).length,
-    inTriage: requests.filter((r) => r.status === 'in_triage' || r.status === 'new').length,
+    inTriage: requests.filter((r) => r.status === 'in_triage').length,
     appsInProgress: applications.filter((a) => !isDelivered(a)).length,
     appsDelivered: delivered.length,
     avgCycleDays,
@@ -87,7 +92,9 @@ export function appsByEngineer(applications: Application[], users: User[]): Name
     .map((eng) => ({
       key: eng.id,
       label: eng.name,
-      count: applications.filter((a) => !isDelivered(a) && a.assigneeIds.includes(eng.id)).length,
+      count: applications.filter(
+        (a) => !isDelivered(a) && (a.leadEngineerId === eng.id || a.contributorIds.includes(eng.id)),
+      ).length,
     }))
     .sort((a, b) => b.count - a.count);
 }
@@ -129,4 +136,40 @@ export function stalledApps(applications: Application[]): Application[] {
   return applications
     .filter((a) => !isDelivered(a) && daysSince(a.phaseEnteredAt) > AGED_DAYS)
     .sort((a, b) => daysSince(b.phaseEnteredAt) - daysSince(a.phaseEnteredAt));
+}
+
+// ---- Maintenance (tickets) ----
+
+/** Open = any not-yet-shipped ticket (backlog, in progress, or waiting deploy). */
+export const isOpenTicket = (t: Ticket): boolean => t.status !== 'done';
+
+export interface TicketStats {
+  openBugs: number;
+  openFeatures: number;
+  inProgress: number;
+}
+
+export function ticketStats(tickets: Ticket[]): TicketStats {
+  return {
+    openBugs: tickets.filter((t) => t.kind === 'bug' && isOpenTicket(t)).length,
+    openFeatures: tickets.filter((t) => t.kind === 'feature' && isOpenTicket(t)).length,
+    inProgress: tickets.filter((t) => t.status === 'in_progress').length,
+  };
+}
+
+export function ticketsByStatus(tickets: Ticket[]): NamedCount[] {
+  return TICKET_STATUS_ORDER.map((status: TicketStatus) => ({
+    key: status,
+    label: TICKET_STATUS_LABEL[status],
+    count: tickets.filter((t) => t.status === status).length,
+  }));
+}
+
+/** Count of open (not done) tickets keyed by their application id. */
+export function openTicketsByApp(tickets: Ticket[]): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const t of tickets) {
+    if (isOpenTicket(t)) map.set(t.applicationId, (map.get(t.applicationId) ?? 0) + 1);
+  }
+  return map;
 }

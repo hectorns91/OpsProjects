@@ -7,7 +7,7 @@ const Pedidos = lazy(() => import('./routes/Pedidos'));
 const NuevoPedido = lazy(() => import('./routes/NuevoPedido'));
 const Triaje = lazy(() => import('./routes/Triaje'));
 const Kanban = lazy(() => import('./routes/Kanban'));
-const Validaciones = lazy(() => import('./routes/Validaciones'));
+const Catalog = lazy(() => import('./routes/Catalog'));
 
 export default function App() {
   return (
@@ -19,7 +19,7 @@ export default function App() {
           <Route path="pedidos/nuevo" element={<NuevoPedido />} />
           <Route path="triaje" element={<Triaje />} />
           <Route path="kanban" element={<Kanban />} />
-          <Route path="validaciones" element={<Validaciones />} />
+          <Route path="catalogo" element={<Catalog />} />
         </Route>
       </Routes>
     </BrowserRouter>

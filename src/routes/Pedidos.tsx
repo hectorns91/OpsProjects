@@ -10,24 +10,24 @@ import {
   TabsTrigger,
   Tag,
   type DataTableColumn,
-} from '@vsbs/portal-ui';
+} from '@vsbs/nocturne-ui';
 import { Inbox, PlusCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RequestDrawer } from '@/components/RequestDrawer';
 import {
-  APP_TYPE_LABEL,
+  REQUEST_KIND_LABEL,
   REQUEST_STATUS_LABEL,
   URGENCY_LABEL,
   type Request,
   type RequestStatus,
 } from '@/domain/types';
 import { relativeTime } from '@/lib/format';
-import { requestStatusVariant, urgencyTone } from '@/lib/ui';
+import { requestKindTone, requestStatusVariant, urgencyTone } from '@/lib/ui';
 import { useAppStore, useCurrentUser, userById } from '@/store/useAppStore';
 
 type Filter = 'todos' | 'abiertos' | 'aprobados' | 'rechazados';
-const OPEN: RequestStatus[] = ['new', 'in_triage', 'needs_info'];
+const OPEN: RequestStatus[] = ['in_triage', 'needs_info'];
 
 const matches = (r: Request, f: Filter): boolean => {
   if (f === 'todos') return true;
@@ -40,6 +40,8 @@ export default function Pedidos() {
   const navigate = useNavigate();
   const requests = useAppStore((s) => s.requests);
   const users = useAppStore((s) => s.users);
+  const applications = useAppStore((s) => s.applications);
+  const tickets = useAppStore((s) => s.tickets);
   const me = useCurrentUser();
   const [filter, setFilter] = useState<Filter>('todos');
   const [selected, setSelected] = useState<string | null>(null);
@@ -78,7 +80,11 @@ export default function Pedidos() {
         );
       },
     },
-    { id: 'type', header: 'Type', cell: (r) => APP_TYPE_LABEL[r.appType] },
+    {
+      id: 'kind',
+      header: 'Type',
+      cell: (r) => <Tag tone={requestKindTone[r.kind]}>{REQUEST_KIND_LABEL[r.kind]}</Tag>,
+    },
     {
       id: 'urgency',
       header: 'Urgency',
@@ -88,6 +94,22 @@ export default function Pedidos() {
       id: 'status',
       header: 'Status',
       cell: (r) => <Badge variant={requestStatusVariant[r.status]}>{REQUEST_STATUS_LABEL[r.status]}</Badge>,
+    },
+    {
+      id: 'destination',
+      header: 'Destination',
+      cell: (r) => {
+        const app = r.linkedApplicationId
+          ? applications.find((a) => a.id === r.linkedApplicationId)
+          : undefined;
+        const tkt = r.linkedTicketId ? tickets.find((t) => t.id === r.linkedTicketId) : undefined;
+        const code = app?.code ?? tkt?.code;
+        return code ? (
+          <span className="font-mono text-xs text-muted-foreground">{code}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        );
+      },
     },
     {
       id: 'created',

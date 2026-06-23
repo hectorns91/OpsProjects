@@ -3,7 +3,7 @@ import {
   CHART_COLORS,
   CHART_PALETTE,
   CHART_TOOLTIP_STYLE,
-} from '@vsbs/portal-ui';
+} from '@vsbs/nocturne-ui';
 import {
   Area,
   AreaChart,

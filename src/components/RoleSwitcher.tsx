@@ -1,4 +1,4 @@
-import { SearchableSelect } from '@vsbs/portal-ui';
+import { SearchableSelect } from '@vsbs/nocturne-ui';
 import { ROLE_LABEL } from '@/domain/types';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -12,13 +12,13 @@ export function RoleSwitcher() {
 
   return (
     <div className="flex items-center gap-2">
-      <span className="hidden text-xs text-muted-foreground md:inline">View as</span>
+      <span className="hidden text-xs text-muted-foreground xl:inline">View as</span>
       <SearchableSelect
         options={options}
         value={currentUserId}
         onChange={setCurrentUser}
         searchable={false}
-        className="w-60"
+        className="w-44"
       />
     </div>
   );

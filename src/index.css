@@ -1,4 +1,8 @@
-@import '@vsbs/portal-ui/styles.css';
+/* Type system: Space Grotesk (display) · Inter (UI) · JetBrains Mono (data) */
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;450;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+/* Nocturne OLED design tokens + base */
+@import '@vsbs/nocturne-ui/styles.css';
 
 @tailwind base;
 @tailwind components;

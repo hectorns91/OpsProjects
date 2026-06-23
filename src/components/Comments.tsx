@@ -1,4 +1,4 @@
-import { Avatar, Button, Input } from '@vsbs/portal-ui';
+import { Avatar, Button, Input } from '@vsbs/nocturne-ui';
 import { useState } from 'react';
 import type { Comment } from '@/domain/types';
 import { relativeTime } from '@/lib/format';

@@ -1,4 +1,4 @@
-import { cn } from '@vsbs/portal-ui';
+import { cn } from '@vsbs/nocturne-ui';
 import { X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 

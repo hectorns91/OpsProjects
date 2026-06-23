@@ -26,7 +26,6 @@ export type AppType =
   | 'other';
 
 export type RequestStatus =
-  | 'new'
   | 'in_triage'
   | 'needs_info'
   | 'approved'
@@ -38,8 +37,11 @@ export type Phase =
   | 'mock_gate'
   | 'integration_build'
   | 'integration_gate'
-  | 'uat'
   | 'done';
+
+// A request is one of three kinds: a brand-new application, or a feature/bug
+// against an existing (delivered) application that becomes a maintenance ticket.
+export type RequestKind = 'new_app' | 'feature' | 'bug';
 
 export interface Comment {
   id: string;
@@ -56,9 +58,8 @@ export type ActivityType =
   | 'application_created'
   | 'phase_changed'
   | 'assignee_changed'
-  | 'uat_requested'
-  | 'uat_approved'
-  | 'uat_rejected'
+  | 'ticket_created'
+  | 'ticket_status_changed'
   | 'comment_added';
 
 export interface ActivityEvent {
@@ -88,13 +89,35 @@ export interface Request {
   comments: Comment[];
   createdAt: string;
   updatedAt: string;
+  kind: RequestKind;
+  /** For feature/bug: the existing application this request targets (chosen at intake). */
+  targetApplicationId?: string;
+  /** Set when a new-app request is approved and spawns an Application. */
   linkedApplicationId?: string;
+  /** Set when a feature/bug request is approved and spawns a maintenance Ticket. */
+  linkedTicketId?: string;
 }
 
-export interface UatInfo {
-  requestedAt?: string;
-  approvedAt?: string;
-  feedback?: string;
+export type TicketKind = 'feature' | 'bug';
+export type TicketStatus = 'backlog' | 'in_progress' | 'waiting_deploy' | 'done';
+
+// A maintenance ticket — a feature or bug tracked against a delivered application.
+// Symmetric with Application: the unit of maintenance work the factory keeps doing.
+export interface Ticket {
+  id: string;
+  code: string; // FEAT-001 / BUG-001
+  kind: TicketKind;
+  applicationId: string;
+  requestId: string;
+  title: string;
+  description: string;
+  priority: Priority;
+  status: TicketStatus;
+  assigneeIds: string[];
+  comments: Comment[];
+  activity: ActivityEvent[];
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Application {
@@ -104,7 +127,14 @@ export interface Application {
   description: string;
   requestId: string;
   requesterId: string;
-  assigneeIds: string[];
+  /** The one engineer responsible for building the app. */
+  leadEngineerId?: string;
+  /** People who review changes, approve, and otherwise contribute. */
+  contributorIds: string[];
+  /** People who must be consulted for a successful delivery. */
+  stakeholderUserIds: string[];
+  /** Stakeholder user ids already consulted / signed off. */
+  stakeholderSignOff: string[];
   phase: Phase;
   priority: Priority;
   appType: AppType;
@@ -114,13 +144,20 @@ export interface Application {
   createdAt: string;
   updatedAt: string;
   phaseEnteredAt: string;
-  uat: UatInfo;
   comments: Comment[];
   activity: ActivityEvent[];
 }
 
+/** Partial team assignment, applied at triage approval and edited on the app drawer. */
+export interface ApplicationTeam {
+  leadEngineerId?: string;
+  contributorIds?: string[];
+  stakeholderUserIds?: string[];
+}
+
 // "New request" form input (the current user is the requester).
 export interface NewRequestInput {
+  kind: RequestKind;
   title: string;
   problem: string;
   targetUsers: string;
@@ -130,6 +167,8 @@ export interface NewRequestInput {
   desiredDate?: string;
   integrations: string[];
   department: string;
+  /** Required for feature/bug requests — the existing app they target. */
+  targetApplicationId?: string;
 }
 
 // ---- Labels and options ----
@@ -141,7 +180,6 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {
-  new: 'New',
   in_triage: 'In triage',
   needs_info: 'Needs info',
   approved: 'Approved',
@@ -154,7 +192,6 @@ export const PHASE_LABEL: Record<Phase, string> = {
   mock_gate: 'Mock Gate',
   integration_build: 'Integration Build',
   integration_gate: 'Integration Gate',
-  uat: 'UAT',
   done: 'Done',
 };
 
@@ -164,7 +201,31 @@ export const PHASE_ORDER: Phase[] = [
   'mock_gate',
   'integration_build',
   'integration_gate',
-  'uat',
+  'done',
+];
+
+export const REQUEST_KIND_LABEL: Record<RequestKind, string> = {
+  new_app: 'New application',
+  feature: 'Feature',
+  bug: 'Bug',
+};
+
+export const TICKET_KIND_LABEL: Record<TicketKind, string> = {
+  feature: 'Feature',
+  bug: 'Bug',
+};
+
+export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
+  backlog: 'Backlog',
+  in_progress: 'In progress',
+  waiting_deploy: 'Waiting deploy',
+  done: 'Done',
+};
+
+export const TICKET_STATUS_ORDER: TicketStatus[] = [
+  'backlog',
+  'in_progress',
+  'waiting_deploy',
   'done',
 ];
 
